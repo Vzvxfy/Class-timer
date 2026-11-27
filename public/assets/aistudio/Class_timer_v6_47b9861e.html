@@ -1,0 +1,701 @@
+<!-- Original by Dave Lawrence (dlawrence@davisonschools.org) - Cleaned & Enhanced -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Class Timer DTV</title>
+  <style>
+    :root {
+      --bg-color: #121212;
+      --card-bg: #1e1e1e;
+      --text-color: #ffffff;
+      --accent-color: #00e676;
+      --passing-color: #ff9800;
+      --off-color: #9e9e9e;
+      --danger-color: #ff1744;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container {
+      max-width: 800px;
+      width: 100%;
+    }
+
+    .card {
+      background: var(--card-bg);
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .timer-display {
+      font-size: clamp(3.5rem, 12vw, 6rem);
+      font-weight: bold;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent-color);
+      margin: 10px 0;
+      line-height: 1;
+    }
+
+    .period-title {
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+      font-weight: 600;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      margin-bottom: 12px;
+      background: var(--accent-color);
+      color: #000;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    button {
+      background-color: #2979ff;
+      color: white;
+      border: none;
+      padding: 11px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button:hover { background-color: #2962ff; }
+    button:active { transform: scale(0.98); }
+
+    button.secondary { background-color: #37474f; }
+    button.secondary:hover { background-color: #455a64; }
+    button.active-toggle { background-color: #00c853; color: #000; }
+
+    button.delete-btn {
+      background-color: #ff5252;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+    }
+    button.delete-btn:hover { background-color: #d50000; }
+
+    .lunch-selector {
+      margin-top: 15px;
+      padding: 10px 16px;
+      background: #2a2a2a;
+      border-radius: 8px;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lunch-selector label {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid #333;
+    }
+
+    input[type="text"], input[type="time"], select {
+      background: #2a2a2a;
+      color: #fff;
+      border: 1px solid #444;
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    /* Always-On / Lock-Screen Style Overlay */
+    #aodOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 9999;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+      user-select: none;
+    }
+
+    #aodOverlay.active { display: flex; }
+
+    #aodClock {
+      font-size: 1.4rem;
+      color: #666;
+      margin-bottom: 24px;
+      font-weight: 500;
+    }
+
+    #aodTimer {
+      font-size: clamp(5rem, 22vw, 14rem);
+      font-weight: bold;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1;
+      margin: 16px 0;
+    }
+
+    #aodTitle {
+      font-size: clamp(2rem, 6vw, 4rem);
+      font-weight: 600;
+      color: #e0e0e0;
+    }
+
+    #aodRange {
+      font-size: 1.2rem;
+      color: #777;
+      margin-top: 12px;
+    }
+
+    #exitAodBtn {
+      position: fixed;
+      bottom: 24px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #aaa;
+      font-size: 0.85rem;
+      padding: 8px 16px;
+    }
+    #exitAodBtn:hover { background: rgba(255, 255, 255, 0.25); color: #fff; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- MAIN DISPLAY CARD -->
+  <div class="card">
+    <div id="statusBadge" class="status-badge">ACTIVE CLASS</div>
+    <div id="periodTitle" class="period-title">Loading...</div>
+    <div id="timerDisplay" class="timer-display">00:00</div>
+    <p id="timeRangeText" style="color: #aaa; margin: 4px 0 0;"></p>
+
+    <!-- LUNCH PERIOD SELECTION -->
+    <div class="lunch-selector">
+      <span><strong>Lunch:</strong></span>
+      <label><input type="radio" name="lunchOption" value="A" onchange="changeLunch('A')"> A-Lunch</label>
+      <label><input type="radio" name="lunchOption" value="B" onchange="changeLunch('B')"> B-Lunch</label>
+      <label><input type="radio" name="lunchOption" value="C" onchange="changeLunch('C')"> C-Lunch</label>
+    </div>
+
+    <div class="btn-group">
+      <button id="aodBtn">🌙 Always-On Display</button>
+      <button id="lockWidgetBtn" class="secondary">🔒 Lock Screen Media Widget: OFF</button>
+      <button id="pipBtn" class="secondary">📺 Mini Floating Overlay</button>
+    </div>
+  </div>
+
+  <!-- SCHEDULE PRESET MANAGEMENT -->
+  <div class="card" style="text-align: left;">
+    <h3 style="margin-top: 0;">Schedule Presets Setup</h3>
+
+    <div style="margin-bottom: 15px;">
+      <label for="profileSelect">Active Schedule Profile: </label>
+      <select id="profileSelect" onchange="loadSelectedProfile()">
+        <option value="regular">Mon-Tue-Thu-Fri Schedule</option>
+        <option value="wednesday">Wednesday Schedule</option>
+        <option value="earlyRelease">Early Release Schedule</option>
+        <option value="lateStartEarlyRelease">Late Start / Early Release Schedule</option>
+      </select>
+    </div>
+
+    <table id="scheduleTable">
+      <thead>
+        <tr>
+          <th>Class / Period Name</th>
+          <th>Start Time</th>
+          <th>End Time</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="scheduleBody"></tbody>
+    </table>
+
+    <div class="btn-group" style="justify-content: flex-start;">
+      <button onclick="addRow()">+ Add Period</button>
+      <button onclick="saveSchedule()" style="background-color: #00c853; color: #000;">💾 Save Schedule</button>
+      <button onclick="resetSchedules()" class="secondary">↺ Reset Defaults</button>
+    </div>
+  </div>
+</div>
+
+<!-- ALWAYS-ON LOCK SCREEN STYLE OVERLAY -->
+<div id="aodOverlay">
+  <div id="aodClock"></div>
+  <div id="aodBadge" class="status-badge">IN CLASS</div>
+  <div id="aodTitle">1st Hour</div>
+  <div id="aodTimer">00:00</div>
+  <div id="aodRange"></div>
+  <button id="exitAodBtn" onclick="exitAlwaysOnMode()">Tap or Press Esc to Exit</button>
+</div>
+
+<!-- FALLBACK CANVAS & VIDEO FOR OLDER PIP -->
+<canvas id="pipCanvas" width="240" height="100" style="display:none;"></canvas>
+<video id="pipVideo" autoplay muted style="display:none;"></video>
+
+<script>
+  const defaultSchedules = {
+    regular: {
+      base: [
+        { name: "1st Hour", start: "07:25", end: "08:38" },
+        { name: "2nd Hour", start: "08:43", end: "09:41" },
+        { name: "3rd Hour", start: "09:46", end: "10:44" },
+        { name: "5th Hour", start: "12:25", end: "13:23" },
+        { name: "6th Hour", start: "13:28", end: "14:26" },
+        { name: "DTV", start: "14:26", end: "14:36" }
+      ],
+      lunches: {
+        A: [
+          { name: "A-Lunch", start: "10:49", end: "11:16" },
+          { name: "4th Hour", start: "11:21", end: "12:20" }
+        ],
+        B: [
+          { name: "4th Hour (Pt 1)", start: "10:49", end: "11:21" },
+          { name: "B-Lunch", start: "11:21", end: "11:48" },
+          { name: "4th Hour (Pt 2)", start: "11:48", end: "12:20" }
+        ],
+        C: [
+          { name: "4th Hour", start: "10:49", end: "11:53" },
+          { name: "C-Lunch", start: "11:53", end: "12:20" }
+        ]
+      }
+    },
+    wednesday: {
+      base: [
+        { name: "1st Hour", start: "09:30", end: "10:08" },
+        { name: "2nd Hour", start: "10:13", end: "10:51" },
+        { name: "3rd Hour", start: "10:56", end: "11:34" },
+        { name: "5th Hour", start: "13:09", end: "13:47" },
+        { name: "6th Hour", start: "13:52", end: "14:36" }
+      ],
+      lunches: {
+        A: [
+          { name: "A-Lunch", start: "11:39", end: "12:04" },
+          { name: "4th Hour", start: "12:09", end: "13:04" }
+        ],
+        B: [
+          { name: "4th Hour (Pt 1)", start: "11:39", end: "12:09" },
+          { name: "B-Lunch", start: "12:09", end: "12:34" },
+          { name: "4th Hour (Pt 2)", start: "12:34", end: "13:04" }
+        ],
+        C: [
+          { name: "4th Hour", start: "11:39", end: "12:39" },
+          { name: "C-Lunch", start: "12:39", end: "13:04" }
+        ]
+      }
+    },
+    lateStartEarlyRelease: [
+      { name: "1st Hour", start: "09:30", end: "10:00" },
+      { name: "2nd Hour", start: "10:04", end: "10:34" },
+      { name: "3rd Hour", start: "10:38", end: "11:08" },
+      { name: "4th Hour", start: "11:12", end: "11:42" },
+      { name: "5th Hour", start: "11:46", end: "12:16" },
+      { name: "6th Hour", start: "12:20", end: "12:50" }
+    ],
+    earlyRelease: {
+      base: [
+        { name: "1st Hour", start: "07:25", end: "08:05" },
+        { name: "2nd Hour", start: "08:10", end: "08:50" },
+        { name: "3rd Hour", start: "08:55", end: "09:35" },
+        { name: "5th Hour", start: "09:40", end: "10:20" },
+        { name: "6th Hour", start: "11:55", end: "12:36" }
+      ],
+      lunches: {
+        A: [
+          { name: "A-Lunch", start: "10:25", end: "10:50" },
+          { name: "4th Hour", start: "10:55", end: "11:50" }
+        ],
+        B: [
+          { name: "4th Hour (Pt 1)", start: "10:25", end: "10:55" },
+          { name: "B-Lunch", start: "10:55", end: "11:20" },
+          { name: "4th Hour (Pt 2)", start: "11:25", end: "11:50" }
+        ],
+        C: [
+          { name: "4th Hour", start: "10:25", end: "11:20" },
+          { name: "C-Lunch", start: "11:25", end: "11:50" }
+        ]
+      }
+    }
+  };
+
+  let schedules = {};
+  let selectedLunch = localStorage.getItem('user_lunch') || 'A';
+  let activeSchedule = [];
+  let currentStatus = { title: "No Class", timeStr: "00:00", badge: "FREE TIME", color: "#9e9e9e", range: "" };
+  let pipWindow = null;
+  let wakeLock = null;
+  let lockWidgetActive = false;
+  let silentAudio = null;
+
+  function init() {
+    const radio = document.querySelector(`input[name="lunchOption"][value="${selectedLunch}"]`);
+    if (radio) radio.checked = true;
+
+    const saved = localStorage.getItem('user_schedules');
+    schedules = saved ? JSON.parse(saved) : structuredClone(defaultSchedules);
+
+    const dayOfWeek = new Date().getDay();
+    document.getElementById('profileSelect').value = dayOfWeek === 3 ? 'wednesday' : 'regular';
+    loadSelectedProfile();
+
+    setInterval(updateTimer, 1000);
+    updateTimer();
+  }
+
+  function changeLunch(lunchChoice) {
+    selectedLunch = lunchChoice;
+    localStorage.setItem('user_lunch', lunchChoice);
+    loadSelectedProfile();
+  }
+
+  function loadSelectedProfile() {
+    const profileKey = document.getElementById('profileSelect').value;
+    const profile = schedules[profileKey] || defaultSchedules[profileKey];
+
+    if (profile.custom && profile.custom[selectedLunch]) {
+      activeSchedule = structuredClone(profile.custom[selectedLunch]);
+    } else if (profile.base && profile.lunches) {
+      const lunchPeriods = profile.lunches[selectedLunch] || [];
+      activeSchedule = [...profile.base, ...lunchPeriods].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    } else {
+      activeSchedule = structuredClone(profile || []);
+    }
+
+    renderTable();
+    updateTimer();
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('scheduleBody');
+    tbody.innerHTML = '';
+    activeSchedule.forEach((item, index) => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><input type="text" value="${item.name}" onchange="updateRow(${index}, 'name', this.value)"></td>
+        <td><input type="time" value="${item.start}" onchange="updateRow(${index}, 'start', this.value)"></td>
+        <td><input type="time" value="${item.end}" onchange="updateRow(${index}, 'end', this.value)"></td>
+        <td><button class="delete-btn" onclick="deleteRow(${index})">Delete</button></td>
+      `;
+      tbody.appendChild(row);
+    });
+  }
+
+  function updateRow(index, field, value) {
+    activeSchedule[index][field] = value;
+  }
+
+  function addRow() {
+    activeSchedule.push({ name: "New Period", start: "12:00", end: "13:00" });
+    activeSchedule.sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    renderTable();
+  }
+
+  function deleteRow(index) {
+    activeSchedule.splice(index, 1);
+    renderTable();
+  }
+
+  function saveSchedule() {
+    const profileKey = document.getElementById('profileSelect').value;
+    const profile = schedules[profileKey];
+
+    if (Array.isArray(profile)) {
+      schedules[profileKey] = structuredClone(activeSchedule);
+    } else {
+      if (!profile.custom) profile.custom = {};
+      profile.custom[selectedLunch] = structuredClone(activeSchedule);
+    }
+
+    localStorage.setItem('user_schedules', JSON.stringify(schedules));
+    alert('Schedule saved!');
+  }
+
+  function resetSchedules() {
+    if (!confirm('Reset all schedules back to defaults?')) return;
+    localStorage.removeItem('user_schedules');
+    schedules = structuredClone(defaultSchedules);
+    loadSelectedProfile();
+  }
+
+  function toMinutes(timeStr) {
+    const [h, m] = timeStr.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  function formatSeconds(secs) {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function updateTimer() {
+    const now = new Date();
+    const currentMins = now.getHours() * 60 + now.getMinutes();
+    const currentSecs = now.getSeconds();
+    let found = false;
+
+    for (const period of activeSchedule) {
+      const startMins = toMinutes(period.start);
+      const endMins = toMinutes(period.end);
+
+      if (currentMins >= startMins && currentMins < endMins) {
+        const remaining = (endMins - currentMins) * 60 - currentSecs;
+        currentStatus = {
+          title: period.name,
+          timeStr: formatSeconds(remaining),
+          badge: "IN CLASS",
+          color: remaining <= 60 ? "#ff1744" : "#00e676",
+          range: `${period.start} - ${period.end}`
+        };
+        found = true;
+        break;
+      }
+
+      if (currentMins < startMins) {
+        const remaining = (startMins - currentMins) * 60 - currentSecs;
+        currentStatus = {
+          title: `Next: ${period.name}`,
+          timeStr: formatSeconds(remaining),
+          badge: "PASSING PERIOD",
+          color: "#ff9800",
+          range: `Starts at ${period.start}`
+        };
+        found = true;
+        break;
+      }
+    }
+
+    if (!found) {
+      currentStatus = {
+        title: "Classes Completed",
+        timeStr: "--:--",
+        badge: "OFF DUTY",
+        color: "#9e9e9e",
+        range: "No further classes scheduled today"
+      };
+    }
+
+    // Update Main UI
+    document.getElementById('periodTitle').innerText = currentStatus.title;
+    document.getElementById('timerDisplay').innerText = currentStatus.timeStr;
+    document.getElementById('timerDisplay').style.color = currentStatus.color;
+    document.getElementById('statusBadge').innerText = currentStatus.badge;
+    document.getElementById('statusBadge').style.backgroundColor = currentStatus.color;
+    document.getElementById('timeRangeText').innerText = currentStatus.range;
+    document.title = `${currentStatus.timeStr} • ${currentStatus.title}`;
+
+    // Update Always-On Overlay
+    if (document.getElementById('aodOverlay').classList.contains('active')) {
+      document.getElementById('aodClock').innerText = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      document.getElementById('aodBadge').innerText = currentStatus.badge;
+      document.getElementById('aodBadge').style.backgroundColor = currentStatus.color;
+      document.getElementById('aodTitle').innerText = currentStatus.title;
+      document.getElementById('aodTimer').innerText = currentStatus.timeStr;
+      document.getElementById('aodTimer').style.color = currentStatus.color;
+      document.getElementById('aodRange').innerText = currentStatus.range;
+    }
+
+    // Update Lock Screen Media Session
+    if (lockWidgetActive && 'mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `${currentStatus.timeStr} — ${currentStatus.title}`,
+        artist: currentStatus.badge,
+        album: currentStatus.range || 'Class Timer'
+      });
+    }
+
+    // Update PiP Window or Fallback Canvas
+    if (pipWindow && pipWindow.document) {
+      const titleEl = pipWindow.document.getElementById('pipTitle');
+      const timeEl = pipWindow.document.getElementById('pipTime');
+      const barEl = pipWindow.document.getElementById('pipBar');
+      if (titleEl) titleEl.innerText = currentStatus.title;
+      if (timeEl) {
+        timeEl.innerText = currentStatus.timeStr;
+        timeEl.style.color = currentStatus.color;
+      }
+      if (barEl) barEl.style.backgroundColor = currentStatus.color;
+    } else {
+      drawPiPCanvas();
+    }
+  }
+
+  // --- ALWAYS-ON DISPLAY (WAKE LOCK + FULLSCREEN) ---
+  document.getElementById('aodBtn').addEventListener('click', async () => {
+    document.getElementById('aodOverlay').classList.add('active');
+    updateTimer();
+
+    try {
+      if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {}
+
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch (err) {
+      console.warn('Wake Lock unavailable:', err);
+    }
+  });
+
+  async function exitAlwaysOnMode() {
+    document.getElementById('aodOverlay').classList.remove('active');
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    }
+    if (wakeLock) {
+      await wakeLock.release().catch(() => {});
+      wakeLock = null;
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') exitAlwaysOnMode();
+  });
+
+  // --- LOCK SCREEN MEDIA WIDGET (SILENT AUDIO + MEDIA SESSION) ---
+  function createSilentWavUrl() {
+    // 1-second silent PCM WAV encoded as a Blob URL
+    const buffer = new ArrayBuffer(44 + 8000);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => [...str].forEach((c, i) => view.setUint8(off + i, c.charCodeAt(0)));
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + 8000, true);
+    writeStr(8, 'WAVEfmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, 8000, true);
+    view.setUint32(28, 8000, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    writeStr(36, 'data');
+    view.setUint32(40, 8000, true);
+    new Uint8Array(buffer, 44).fill(128); // silence for 8-bit PCM
+    return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+  }
+
+  document.getElementById('lockWidgetBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('lockWidgetBtn');
+    if (!lockWidgetActive) {
+      if (!silentAudio) {
+        silentAudio = new Audio(createSilentWavUrl());
+        silentAudio.loop = true;
+      }
+      try {
+        await silentAudio.play();
+        lockWidgetActive = true;
+        btn.textContent = '🔒 Lock Screen Media Widget: ON';
+        btn.classList.add('active-toggle');
+        updateTimer();
+      } catch (err) {
+        alert('Could not start lock screen media widget: ' + err.message);
+      }
+    } else {
+      if (silentAudio) silentAudio.pause();
+      lockWidgetActive = false;
+      btn.textContent = '🔒 Lock Screen Media Widget: OFF';
+      btn.classList.remove('active-toggle');
+    }
+  });
+
+  // --- PICTURE-IN-PICTURE OVERLAY ---
+  const canvas = document.getElementById('pipCanvas');
+  const ctx = canvas.getContext('2d');
+  const video = document.getElementById('pipVideo');
+
+  function drawPiPCanvas() {
+    ctx.fillStyle = '#121212';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(currentStatus.title, canvas.width / 2, 28);
+    ctx.fillStyle = currentStatus.color;
+    ctx.font = 'bold 44px monospace';
+    ctx.fillText(currentStatus.timeStr, canvas.width / 2, 72);
+    ctx.fillRect(0, canvas.height - 4, canvas.width, 4);
+  }
+
+  document.getElementById('pipBtn').addEventListener('click', async () => {
+    if ('documentPictureInPicture' in window) {
+      if (pipWindow) {
+        pipWindow.close();
+        pipWindow = null;
+        return;
+      }
+      try {
+        pipWindow = await window.documentPictureInPicture.requestWindow({ width: 180, height: 70 });
+        pipWindow.document.body.style.cssText = `
+          margin: 0; padding: 4px 8px; background: #121212; color: white;
+          font-family: system-ui, sans-serif; display: flex; flex-direction: column;
+          justify-content: center; align-items: center; height: 100vh;
+          box-sizing: border-box; overflow: hidden; user-select: none;
+        `;
+        pipWindow.document.body.innerHTML = `
+          <div id="pipTitle" style="font-size: 13px; font-weight: bold; white-space: nowrap; opacity: 0.9;">${currentStatus.title}</div>
+          <div id="pipTime" style="font-size: 28px; font-weight: bold; font-family: monospace; color: ${currentStatus.color}; line-height: 1.1;">${currentStatus.timeStr}</div>
+          <div id="pipBar" style="position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background-color: ${currentStatus.color};"></div>
+        `;
+        pipWindow.addEventListener('pagehide', () => { pipWindow = null; });
+        return;
+      } catch (err) {
+        console.warn('Document PiP failed, falling back to Video PiP:', err);
+      }
+    }
+
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else {
+        video.srcObject = canvas.captureStream(30);
+        await video.play();
+        await video.requestPictureInPicture();
+      }
+    } catch (err) {
+      alert('Floating overlay is not supported on this browser.');
+    }
+  });
+
+  window.onload = init;
+</script>
+</body>
+</html>
